@@ -68,6 +68,8 @@ local_conf_header:
     INHERIT += "image-buildinfo" 
     INHERIT += "buildhistory"
     BUILDHISTORY_COMMIT = "1"
+  can-tools: |
+    IMAGE_INSTALL:append = " iproute2 iproute2-ip can-utils"
 # INHERIT += "image-buildinfo" ==> Output: The file is created at /etc/build or /etc/buildinfo on the target device.
 # This class generates build statistics per task and image, helping to identify build time bottlenecks.  ==> Output is stored in build/tmp/buildstats/ (or the path defined by BUILDSTATS_BASE).   
 

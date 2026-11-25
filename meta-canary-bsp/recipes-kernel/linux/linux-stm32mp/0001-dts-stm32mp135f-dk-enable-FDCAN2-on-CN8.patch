@@ -1,0 +1,46 @@
+From 3179c0e52161fad02f4d88cab135a77781d7dd65 Mon Sep 17 00:00:00 2001
+From: kas User <kas@example.com>
+Date: Mon, 23 Nov 2026 15:36:42 +0000
+Subject: [PATCH] dts: stm32mp135f-dk: enable FDCAN2 on CN8
+
+---
+ arch/arm/boot/dts/st/stm32mp135f-dk.dts | 29 +++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/arch/arm/boot/dts/st/stm32mp135f-dk.dts b/arch/arm/boot/dts/st/stm32mp135f-dk.dts
+index f54ef5abe..a2382f79e 100644
+--- a/arch/arm/boot/dts/st/stm32mp135f-dk.dts
++++ b/arch/arm/boot/dts/st/stm32mp135f-dk.dts
+@@ -752,3 +752,32 @@ &usbphyc_port1 {
+ 	st,no-hs-ftime-ctrl;
+ 	st,no-lsfs-sc;
+ };
++
++/* CANARY: FDCAN2 on CN8 (pin 16 = TX, pin 18 = RX) */
++&pinctrl {
++	fdcan2_pins_canary: fdcan2-canary-0 {
++		pins1 {
++			pinmux = <STM32_PINMUX('G', 1, AF9)>;	/* FDCAN2_TX */
++			bias-disable;
++			drive-push-pull;
++			slew-rate = <1>;
++		};
++		pins2 {
++			pinmux = <STM32_PINMUX('G', 3, AF9)>;	/* FDCAN2_RX */
++			bias-disable;
++		};
++	};
++	fdcan2_sleep_pins_canary: fdcan2-canary-sleep-0 {
++		pins {
++			pinmux = <STM32_PINMUX('G', 1, ANALOG)>,
++				 <STM32_PINMUX('G', 3, ANALOG)>;
++		};
++	};
++};
++
++&m_can2 {
++	pinctrl-names = "default", "sleep";
++	pinctrl-0 = <&fdcan2_pins_canary>;
++	pinctrl-1 = <&fdcan2_sleep_pins_canary>;
++	status = "okay";
++};
