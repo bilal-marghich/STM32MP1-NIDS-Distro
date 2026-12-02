@@ -21,7 +21,7 @@ jobs:
     runs-on: self-hosted
 
     env:
-      HAWKBIT_URL: "http://localhost:8080"
+      HAWKBIT_URL: "http://localhost:8088"
       HAWKBIT_USER: "admin"
       HAWKBIT_PASS: "admin"
 
