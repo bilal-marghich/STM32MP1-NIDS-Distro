@@ -1,0 +1,74 @@
+name: Build & publish OTA bundle
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: self-hosted
+    steps:
+      - name: Récupérer le code dans le projet existant
+        run: |
+          cd ~/Desktop/project
+          git fetch --tags
+          git checkout ${{ github.ref_name }}
+
+      - name: Construire le bundle (Yocto dans Docker)
+        run: |
+          docker run --rm --dns 8.8.8.8 \
+            -v "$HOME/Desktop/project:/home/builder/project" \
+            -e KAS_WORK_DIR=/home/builder/project/canary \
+            canary-builder \
+            bash -c "cd ~/project && kas build KAS/canary.yml --target canary-bundle"
+
+      - name: Préparer l'artefact
+        run: |
+          D="$HOME/Desktop/project/canary/build/tmp-glibc/deploy/images/stm32mp1"
+          ARTIFACT_DIR="${{ runner.temp }}/ota-artifact"
+
+          rm -rf "$ARTIFACT_DIR"
+          mkdir -p "$ARTIFACT_DIR"
+
+          test -s "$D/canary-bundle-stm32mp1.raucb"
+
+          cp -L "$D/canary-bundle-stm32mp1.raucb" \
+            "$ARTIFACT_DIR/canary-bundle-${{ github.ref_name }}.raucb"
+
+          cd "$ARTIFACT_DIR"
+          sha256sum *.raucb > SHA256SUMS
+
+          echo "version=${{ github.ref_name }}" > build-info.txt
+          echo "commit=${{ github.sha }}" >> build-info.txt
+          echo "date=$(date -u +%FT%TZ)" >> build-info.txt
+
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canary-bundle-${{ github.ref_name }}
+          path: ${{ runner.temp }}/ota-artifact/
+          retention-days: 30
+
+      - name: Publier sur hawkBit
+        env:
+          HAWKBIT_URL: http://localhost:8080
+          HAWKBIT_USER: ${{ secrets.HAWKBIT_USER }}
+          HAWKBIT_PASS: ${{ secrets.HAWKBIT_PASS }}
+        run: |
+          cd ~/Desktop/project
+          ./scripts/publish-hawkbit.sh \
+            ~/ota-artifact/canary-bundle-${{ github.ref_name }}.raucb \
+            ${{ github.ref_name }} canary-01
+
+      - name: Créer la release GitHub
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd ~/ota-artifact
+          gh release create ${{ github.ref_name }} *.raucb SHA256SUMS build-info.txt \
+            --repo ${{ github.repository }} --title
